@@ -4,6 +4,7 @@
 image: "ci"  # the tag CI builds
 command: "uv run workflow-worker --once"  # conformance.py local: the worker as a process
 once: true
+args: ["workflow-worker", "--once"]  # the image: one request, then exit
 temporal: "temporalio/temporal:1.5.1"
 env:
   WORKFLOW_ENVIRONMENT: ci
