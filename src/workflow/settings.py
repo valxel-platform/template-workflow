@@ -11,15 +11,13 @@ class Settings(BaseSettings):
     # dev | staging | production. OpenChoreo sets it.
     environment: str = "dev"
     log_level: str = "INFO"
-    # The product's Temporal: its frontend and namespace. The worker polls one task queue there.
-    temporal_address: str = "localhost:7233"
-    temporal_namespace: str = "default"
+    # The plane's Temporal (platform-foundation docs/temporal.md), over the mesh's mTLS: the worker
+    # holds no certificate. Its Temporal namespace is the product's own (unset: the product's id), made
+    # on first start, keeping finished workflows for temporal_retention_days. One task queue per component.
+    temporal_address: str = "temporal-frontend.temporal.svc:7233"
+    temporal_namespace: str = ""
+    temporal_retention_days: int = 30
     task_queue: str = "template-workflow"
-    # mTLS to Temporal in deployed environments: the platform mounts this workload's certificate
-    # (files, never environment variables). Unset: plaintext, for local development only.
-    temporal_tls_cert_file: str = ""
-    temporal_tls_key_file: str = ""
-    temporal_tls_ca_file: str = ""
     # How long the example waits for a person's decision before it expires the request.
     decision_timeout_hours: float = 72.0
     # The product's data class (general | payments | phi): audit records must reach Kafka over TLS,

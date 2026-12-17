@@ -1,6 +1,6 @@
 """The worker: polls the product's Temporal for this component's task queue and runs its workflows
-and activities. It calls Temporal as its own identity (mTLS with the certificate the platform
-mounts); it serves nothing.
+and activities. It calls the plane's Temporal over the mesh's mTLS, in the product's own Temporal
+namespace (made on first start); it serves nothing.
 
     workflow-worker            run until the platform stops the pod
     workflow-worker --once     conformance and local checks: run one example request to the end
@@ -14,11 +14,13 @@ import contextlib
 import logging
 import signal
 import uuid
-from pathlib import Path
 from typing import Any
 
-from temporalio.client import Client, TLSConfig
+from google.protobuf.duration_pb2 import Duration
+from temporalio.api.workflowservice.v1 import RegisterNamespaceRequest
+from temporalio.client import Client
 from temporalio.contrib.opentelemetry import TracingInterceptor
+from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import Worker
 from valxel import cohorts, events, telemetry
 from valxel.audit import Auditor, make_sink
@@ -56,30 +58,31 @@ def auditor(settings: Settings) -> Auditor:
     )
 
 
-def tls(settings: Settings) -> TLSConfig | bool:
-    """mTLS when the platform mounted a certificate; plaintext only without one (local)."""
-    if not settings.temporal_tls_cert_file:
-        if settings.environment in ("staging", "production"):
-            raise RuntimeError("WORKFLOW_TEMPORAL_TLS_CERT_FILE is required in staging and production")
-        return False
+def namespace(settings: Settings) -> str:
+    return settings.temporal_namespace or settings.product or "default"
 
-    def read(name: str) -> bytes | None:
-        return Path(name).read_bytes() if name else None
 
-    return TLSConfig(
-        client_cert=read(settings.temporal_tls_cert_file),
-        client_private_key=read(settings.temporal_tls_key_file),
-        server_root_ca_cert=read(settings.temporal_tls_ca_file),
+async def ensure_namespace(client: Client, settings: Settings) -> None:
+    """The product's Temporal namespace, made if it isn't there. Temporal serves a new one within
+    seconds; until then the worker's polls fail and retry on their own."""
+    req = RegisterNamespaceRequest(
+        namespace=namespace(settings),
+        workflow_execution_retention_period=Duration(seconds=settings.temporal_retention_days * 86400),
     )
+    try:
+        await client.workflow_service.register_namespace(req)
+        log.info("made the Temporal namespace", extra={"fields": {"temporal.namespace": req.namespace}})
+    except RPCError as e:
+        if e.status != RPCStatusCode.ALREADY_EXISTS:
+            raise
 
 
 async def connect(settings: Settings) -> Client:
-    return await Client.connect(
-        settings.temporal_address,
-        namespace=settings.temporal_namespace,
-        tls=tls(settings),
-        interceptors=[TracingInterceptor()],
+    client = await Client.connect(
+        settings.temporal_address, namespace=namespace(settings), interceptors=[TracingInterceptor()]
     )
+    await ensure_namespace(client, settings)
+    return client
 
 
 def worker(client: Client, settings: Settings, steps: Steps) -> Worker:

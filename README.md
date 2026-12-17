@@ -21,8 +21,9 @@ The `status` query says where a request is.
 ## How it runs
 
 - **Worker** (`workflow-worker`): polls the product's Temporal namespace for its task queue and runs
-  the workflows and activities. It serves nothing. It calls Temporal over mTLS with the certificate
-  the platform mounts (required in staging and production).
+  the workflows and activities. It serves nothing. It calls the plane's Temporal
+  (`temporal-frontend.temporal.svc:7233`, platform-foundation docs/temporal.md) over the mesh's
+  mTLS, in the product's own Temporal namespace, which it makes on first start.
 - **Starting a workflow**: the product's API (a `provider`) starts it with the Temporal client and
   sends the signals. Workflow ids are the request's id, so a retry never starts a second one.
 - **Determinism**: workflow code is replayed from its history; everything that touches the world

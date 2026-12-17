@@ -9,6 +9,7 @@ temporal: "temporalio/temporal:1.5.1"
 env:
   WORKFLOW_ENVIRONMENT: ci
   WORKFLOW_TEMPORAL_ADDRESS: "{temporal}"
+  WORKFLOW_TEMPORAL_NAMESPACE: default   # the dev server has it; a new one takes seconds to serve
   WORKFLOW_FLAGS_URL: "{ofrep}"
   WORKFLOW_PRODUCT: conformance
   WORKFLOW_AUDIT_SINK: log
