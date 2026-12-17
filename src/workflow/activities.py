@@ -44,11 +44,11 @@ class Steps:
     @activity.defn
     async def record_decision(self, req: Request, decision: Decision) -> None:
         """The person's decision, on record as theirs."""
+        outcome = "approved" if decision.approved else "rejected"
         self.auditor.record(
-            "request.approved" if decision.approved else "request.rejected",
-            actor=Actor(id=decision.by, type="user"),
-            resource=("request", [req.id]),
+            f"request.{outcome}", actor=Actor(id=decision.by, type="user"), resource=("request", [req.id])
         )
+        events.record("request_decided", outcome=outcome)
 
     @activity.defn
     async def reserve(self, req: Request) -> None:
@@ -66,8 +66,10 @@ class Steps:
     async def release(self, req: Request) -> None:
         """Compensation: undo `reserve`. Safe to run when nothing was reserved."""
         self.auditor.record("request.released", actor=self.actor, resource=("request", [req.id]))
+        events.record("request_compensated")
 
     @activity.defn
     async def expire(self, req: Request) -> None:
         """Nobody decided in time."""
         self.auditor.record("request.expired", actor=self.actor, resource=("request", [req.id]))
+        events.record("request_decided", outcome="expired")

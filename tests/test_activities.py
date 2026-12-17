@@ -39,3 +39,14 @@ async def test_applying_counts_a_product_event(steps: Steps) -> None:
     events.reset()
     await ActivityEnvironment().run(steps.apply, REQ)
     assert any("request_applied" in line for line in events.drain())
+
+
+async def test_every_ending_counts_as_a_product_event(steps: Steps) -> None:
+    """The approval and expiry rates come from request_decided (by outcome); undone applies from request_compensated."""
+    events.reset()
+    env = ActivityEnvironment()
+    await env.run(steps.record_decision, REQ, Decision(approved=True, by="u-7"))
+    await env.run(steps.record_decision, REQ, Decision(approved=False, by="u-8"))
+    await env.run(steps.expire, REQ)
+    await env.run(steps.release, REQ)
+    assert events.drain() == ['valxel.events {"request_compensated":1,"request_decided":3}']
