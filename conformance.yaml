@@ -1,0 +1,17 @@
+# The template conformance suite (.github/scripts/conformance.py, managed by the platform): the built
+# image does what every workflow repo must. Against a Temporal dev server, the worker runs one example
+# request to the end (`--once`): it is approved, applied and audited, and exits.
+image: "ci"  # the tag CI builds
+command: "uv run workflow-worker --once"  # conformance.py local: the worker as a process
+once: true
+temporal: "temporalio/temporal:1.5.1"
+env:
+  WORKFLOW_ENVIRONMENT: ci
+  WORKFLOW_TEMPORAL_ADDRESS: "{temporal}"
+  WORKFLOW_FLAGS_URL: "{ofrep}"
+  WORKFLOW_PRODUCT: conformance
+  WORKFLOW_AUDIT_SINK: log
+# The example's apply step reads its feature's flag and records a product event; the worker logs
+# the events' summary line when it exits.
+events_from: logs
+checks: [audit, tracing, flags, events]
