@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -1319,7 +1319,7 @@ requires-dist = [
     { name = "opentelemetry-sdk", specifier = ">=1.45,<2" },
     { name = "pydantic-settings", specifier = ">=2.16,<3" },
     { name = "sentry-sdk", specifier = ">=2.72,<3" },
-    { name = "temporalio", extras = ["opentelemetry"], specifier = ">=1.24,<2" },
+    { name = "temporalio", extras = ["opentelemetry"], specifier = ">=1.38.0,<2" },
     { name = "valxel", extras = ["kafka", "metrics"], git = "https://github.com/valxel-platform/valxel-py?rev=v0.1.0" },
 ]
 
