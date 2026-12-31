@@ -33,7 +33,8 @@ being now (seconds), put in `timestamp_header`; `prefix` goes before the hex (e.
 
 A repo whose app needs a database, Redis, Kafka or Temporal says so (`postgres: <image>`,
 `redis: <image>`, `kafka: <image>`, `temporal: <image>`, the Temporal CLI's, run as its dev server):
-with `image` they run as containers too, and {postgres} (and {postgres_jdbc} with {postgres_password} for a JVM), {redis}, {kafka} and {temporal} name them
+with `image` they run as containers too, and {postgres} (and {postgres_jdbc} with {postgres_password} for a JVM),
+{redis}, {kafka} and {temporal} name them
 (the database's credentials only fill env, never a step); with
 `local`, set CONFORMANCE_POSTGRES, CONFORMANCE_REDIS, CONFORMANCE_KAFKA and CONFORMANCE_TEMPORAL instead.
 
@@ -420,6 +421,22 @@ def check(name: str, svc: Services, app: App, base: str, problems: list[str]) ->
 PG_PORT, KAFKA_PORT, REDIS_PORT, TEMPORAL_PORT = 55432, 59092, 56379, 57233
 
 
+def _temporal(img: str, started: list[str]) -> str:
+    """A Temporal dev server (the Temporal CLI's image), healthy before the app starts."""
+    name = f"conformance-temporal-{uuid.uuid4().hex[:6]}"
+    subprocess.run(["docker", "run", "-d", "--name", name, "--network", "host", img, "server", "start-dev",
+                    "--ip", "127.0.0.1", "--port", str(TEMPORAL_PORT), "--ui-port", str(TEMPORAL_PORT + 1)],
+                   check=True, capture_output=True)
+    started.append(name)
+    health = ["docker", "exec", name, "temporal", "operator", "cluster", "health",
+              "--address", f"127.0.0.1:{TEMPORAL_PORT}"]
+    for _ in range(60):
+        if subprocess.run(health, capture_output=True, check=False).returncode == 0:
+            break
+        time.sleep(1)
+    return f"127.0.0.1:{TEMPORAL_PORT}"
+
+
 def _backing(spec: dict, *, image: str, postgres: str,
              kafka: str) -> tuple[dict[str, str], dict[str, str], list[str]]:
     """{postgres}, {redis} and {kafka}: what --cmd was given, or containers next to the image's. The
@@ -466,19 +483,8 @@ def _backing(spec: dict, *, image: str, postgres: str,
             names["kafka"] = f"127.0.0.1:{KAFKA_PORT}"
             time.sleep(10)
     if spec.get("temporal"):
-        if image:
-            name = f"conformance-temporal-{uuid.uuid4().hex[:6]}"
-            subprocess.run(["docker", "run", "-d", "--name", name, "--network", "host", spec["temporal"],
-                            "server", "start-dev", "--ip", "127.0.0.1", "--port", str(TEMPORAL_PORT),
-                            "--ui-port", str(TEMPORAL_PORT + 1)], check=True, capture_output=True)
-            started.append(name)
-            for _ in range(60):
-                if subprocess.run(["docker", "exec", name, "temporal", "operator", "cluster", "health",
-                                   "--address", f"127.0.0.1:{TEMPORAL_PORT}"],
-                                  capture_output=True, check=False).returncode == 0:
-                    break
-                time.sleep(1)
-        names["temporal"] = os.environ.get("CONFORMANCE_TEMPORAL", "") if not image else f"127.0.0.1:{TEMPORAL_PORT}"
+        local = os.environ.get("CONFORMANCE_TEMPORAL", "")
+        names["temporal"] = _temporal(spec["temporal"], started) if image else local
     return names, creds, started
 
 
