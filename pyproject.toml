@@ -5,7 +5,7 @@ description = "Valxel workflow template: a durable business process on Temporal,
 requires-python = ">=3.12"
 dependencies = [
   "valxel[kafka,metrics] @ git+https://github.com/valxel-platform/valxel-py@v0.1.0",
-  "temporalio[opentelemetry]>=1.24,<2",
+  "temporalio[opentelemetry]>=1.38.0,<2",
   "confluent-kafka>=2.16,<3",
   "openfeature-sdk>=0.10,<1",
   "openfeature-provider-ofrep>=0.3,<1",
